@@ -58,9 +58,13 @@ export default async (req, context) => {
   let r;
   try {
     r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" }, body: JSON.stringify(payload) });
-  } catch { return json({ error: "upstream_unreachable" }, 502); }
+  } catch (e) { console.error("Anthropic fetch failed", e && e.message); return json({ error: "upstream_unreachable" }, 502); }
   const data = await r.json().catch(() => ({}));
-  if (!r.ok) return json({ error: r.status === 429 ? "rate_limited" : "upstream_error" }, r.status === 429 ? 429 : 502);
+  if (!r.ok) {
+    const msg = data && data.error ? String(data.error.message || data.error.type || "").slice(0, 300) : "";
+    console.error("Anthropic API error", r.status, msg);
+    return json({ error: r.status === 429 ? "rate_limited" : "upstream_error", status: r.status, detail: msg }, r.status === 429 ? 429 : 502);
+  }
   return json({ content: data.content || [], stop_reason: data.stop_reason, model: data.model });
 };
 
