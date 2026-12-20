@@ -12,6 +12,7 @@ A static website: plain HTML, CSS and JavaScript with no build step. Any static 
 - `netlify/functions/ai.mjs`: secure server function for live AI (optional, see below)
 - `netlify.toml`: tells Netlify where the site and function are
 
+
 ## Put it online for free (easiest: Netlify Drop)
 1. Unzip this folder.
 2. Go to https://app.netlify.com/drop and drag the unzipped folder onto the page.
