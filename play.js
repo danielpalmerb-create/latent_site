@@ -76,7 +76,7 @@ window.CHECKS = {
   add("university", "post", `<p>In the lab, you are the human labeler. Your choices train a real reward model (logistic regression on answer differences). Try always picking the flattering answer and see what you've taught it.</p>`);
   add("university", "lorasec", `<p>Why should a low-rank update be enough? Because structured changes compress well and noise doesn't. Compare the presets below.</p>`);
   const rag = L.university.sections.find(x => x.id === "rag");
-  rag.body = rag.body.replace("to a live model.", "to an agent. The built-in agent plans with fixed rules. When live AI is connected, a language model does the planning instead.");
+  rag.body = rag.body.replace("to a live model.", "to an agent. This one plans with fixed rules, where a production agent would use a language model.");
 })();
 
 window.LATENT_PLAY = ({ W, $, $$, esc, uid, onClean, store, H }) => {

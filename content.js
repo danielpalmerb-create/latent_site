@@ -117,7 +117,7 @@ window.LEVELS = {
         <p>A <b>model</b> is what you get after training: a program that turns inputs into outputs. There are many kinds.</p>
         <p>A <b>specialized model</b> does one job. A spam filter, a model that spots tumours in X-rays, or AlphaFold, which predicts the 3D shape of proteins, are all specialized. [@alphafold] They're often smaller, faster and cheaper, and very good at their one thing.</p>
         <p>A <b>large language model (LLM)</b> is trained on enormous amounts of text to predict the next piece of text. Because language covers almost everything, one LLM can summarize, translate, explain, write code and chat. It's a generalist.</p>
-        <p>Compare them below. The left side is a tiny <b>sentiment model</b>: its only job is deciding whether text sounds positive or negative, which it does by adding up the weights of about 50 words it knows. It runs right in your browser. The right side is a real LLM (Claude). After you press Run, the demo shows the specialist's working step by step, so you can see exactly why it gets tricked.</p>` },
+        <p>Compare them below. The specialist is a tiny <b>sentiment model</b>: its only job is deciding whether text sounds positive or negative, which it does by adding up the weights of about 50 words it knows. It runs right in your browser. Next to it is a second small model with a few rules for context, and a sample of how an LLM answers. After you press Run, the demo shows the specialist's working step by step, so you can see exactly why it gets tricked.</p>` },
       { id: "tokens", h: "Tokens: how AI reads", w: "tokens", body: `
         <p>LLMs don't read letters or whole words. They read <b>tokens</b>, which are chunks of text. Common words are usually one token. Long or rare words get split into pieces, like <i>un</i> + <i>believ</i> + <i>able</i>. [@bpe]</p>
         <p>Each token becomes a number, and those numbers are what the model actually works with. Type below to see text broken into tokens.</p>` },
@@ -189,7 +189,7 @@ window.LEVELS = {
         <p>The specialist in the demo below is a sentiment model: roughly a single neuron whose inputs are about 50 known words and whose weights say how positive or negative each one is. Try the tricky presets. Sarcasm and phrases like "not bad" fool it, because it adds up words without reading them together. The LLM's attention lets every word affect every other, which is exactly what those sentences need.</p>` },
       { id: "agents", h: "Agents: AI that takes steps", w: "agent", body: `
         <p>An <b>agent</b> is an LLM in a loop. Instead of answering in one go, it can decide to use a tool (a calculator, a search engine, code), read the result, and continue. The research pattern of mixing reasoning steps with actions is called ReAct. [@react]</p>
-        <p>The demo below gives a real LLM three tools from this site: a calculator, a tokenizer and a fact lookup. Watch which tools it chooses and in what order.</p>` },
+        <p>The demo below has three real tools: a calculator, a tokenizer and a lookup of this site's facts. Simple rules stand in for the LLM, so you can see the steps, and also where fixed rules run out.</p>` },
       { id: "infra", h: "The machine behind the answer", w: "journey", body: `
         <p>AI chips like GPUs are good at one thing: doing thousands of multiplications at the same time. Neural networks are mostly giant grids of multiplications, so the match is perfect. GPUs were first built for video games, which is a great example of AI relying on earlier technology.</p>
         <p>In the U.S., data centres used about 4.4% of all electricity in 2023, and the Department of Energy's Berkeley Lab projects 6.7% to 12% by 2028. [@lbnlNews] Inside a data centre, servers use around 60% of the power, and cooling can take from about 7% in efficient sites to over 30% in less efficient ones. [@ieaDemand]</p>` },
@@ -372,7 +372,7 @@ window.GLOSSARY = [
 
 window.READING = ["turing","dartmouth","rosenblatt","rumelhart","lstm","lecun","imagenet","alexnet","word2vec","bpe","alphago","vaswani","kaplan","gpt3","rag","alphafold","chinchilla","ouyang","cot","react","dlbook"];
 
-/* Facts the live agent demo can look up. Each carries its source id. */
+/* Facts the agent demo can look up. Each carries its source id. */
 window.FACTS = [
   { k: "data centre electricity 2024 global", v: "Data centres used about 415 TWh in 2024, about 1.5% of world electricity.", s: "iea25" },
   { k: "data centre electricity 2025 global", v: "Data-centre electricity use was about 485 TWh in 2025, up 17% from 2024; AI-focused data centres grew about 50%.", s: "iea26" },

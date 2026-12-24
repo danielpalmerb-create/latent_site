@@ -436,7 +436,7 @@ N.high = [
       <li><b>Build the screen.</b> The app or website people see. It's ordinary software.</li>
       <li><b>Keep watching.</b> The world changes. Spammers invent new tricks. Old models get worse, so they get retrained.</li>
     </ol>
-    <p>This site does both. The digit reader runs <b>on your device</b>. The live chat demos send your text to <b>a server</b>, because that model is far too big for a web page.</p>
+    <p>Everything on this site runs <b>on your device</b>, including the digit reader. A full chatbot has to run on <b>a server</b>, because that model is far too big for a web page.</p>
     <h3>Do you always train from scratch?</h3>
     <p>Almost never. You can take a model someone else trained and continue its training on your own smaller dataset. This is <b>fine-tuning</b>, and it takes much less data and computing power. [@hfTrain]</p>` },
   { id: "first", h: "Your first model this weekend", body: `

@@ -12,49 +12,6 @@ const ROUTES = ["home", ...ORDER, ...XR, "mission", "lab", "glossary", "sources"
 let cleanups = [];
 const onClean = f => cleanups.push(f);
 
-/* ---------- live Claude (artifact runtime) ---------- */
-let LLM = null, llmState = "pending";
-/* On your own website (not inside Claude), live AI goes through /api/ai, a server
-   function that keeps the API key secret. It mimics the same interface. */
-function remoteLLM() {
-  const post = async (body, signal) => {
-    const r = await fetch("/api/ai", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), signal });
-    const d = await r.json().catch(() => ({}));
-    if (!r.ok) throw { code: d.error === "rate_limited" ? "rate_limited" : "error", message: d.error || "error" };
-    return d;
-  };
-  return async (input, opts = {}) => {
-    let messages = typeof input === "string" ? [{ role: "user", content: input }] : input.map(m => ({ role: m.role, content: m.content }));
-    const tools = (opts.tools || []).map(t => ({ name: t.name, description: t.description, input_schema: t.inputSchema || { type: "object", properties: {} } }));
-    let text = "";
-    for (let step = 0; step < 6; step++) {
-      const d = await post({ messages, tools, tier: opts.modelTier === "complex" ? "complex" : "default" }, opts.signal);
-      const blocks = d.content || [], said = blocks.filter(b => b.type === "text").map(b => b.text).join("");
-      if (said) { text = said; if (opts.onText) opts.onText({ text, delta: said }); }
-      const uses = blocks.filter(b => b.type === "tool_use");
-      if (d.stop_reason !== "tool_use" || !uses.length) return { text, truncated: d.stop_reason === "max_tokens" };
-      const results = [];
-      for (const u of uses) {
-        const t = (opts.tools || []).find(x => x.name === u.name);
-        try { const out = t ? await t.execute(u.input || {}) : { error: "unknown tool" }; results.push({ type: "tool_result", tool_use_id: u.id, content: JSON.stringify(out).slice(0, 4000) }); }
-        catch (e) { results.push({ type: "tool_result", tool_use_id: u.id, content: String(e && e.message || e), is_error: true }); }
-      }
-      messages = [...messages, { role: "assistant", content: blocks }, { role: "user", content: results }];
-    }
-    return { text, truncated: true };
-  };
-}
-(async () => {
-  try { if (window.claude && typeof window.claude.use === "function") LLM = await window.claude.use("sample"); } catch (e) { LLM = null; }
-  if (!LLM && /^https?:$/.test(location.protocol) && !/claude\.ai|claudeusercontent/.test(location.hostname)) {
-    try { const r = await fetch("/api/ai", { method: "GET" }); const d = await r.json(); if (d && d.configured) LLM = remoteLLM(); } catch (e) {}
-  }
-  llmState = LLM ? "ready" : "off";
-  document.dispatchEvent(new Event("llm-state"));
-})();
-const llmBadge = () => llmState === "ready" ? `<span class="live">Live: Claude</span>` : llmState === "pending" ? `<span class="off">Connecting to live AI…</span>` : `<span class="off">Runs on your device</span>`;
-function watchLLM(el, fn) { const h = () => fn(); document.addEventListener("llm-state", h); onClean(() => document.removeEventListener("llm-state", h)); }
-
 /* ---------- citations ---------- */
 function cite(html, used) {
   return html.replace(/\[@(\w+)\]/g, (m, id) => {
@@ -83,7 +40,7 @@ function home() {
     <div class="wrap">
       <p class="typer" aria-hidden="true"><span class="pr">&gt;</span> how AI <span id="typer"></span><i class="caret"></i></p>
       <h1>See inside the machine.</h1>
-      <p class="lead">How artificial intelligence works, from the first idea to the power plants that run it. Explained at four depths, with live demos you can poke at.</p>
+      <p class="lead">How artificial intelligence works, from the first idea to the power plants that run it. Explained at four depths, with demos you can poke at.</p>
       <div class="cta"><button class="btn go" data-jump="levels">Choose your level</button><a class="btn" href="#lab">Open the lab</a></div>
     </div>
   </section>
@@ -108,7 +65,7 @@ function home() {
     <h2>Try it live</h2>
     <p class="intro">Every level page has demos built in. The lab collects them all in one place.</p>
     <div class="teasers">
-      <a href="#lab"><h3>LLM vs. specialist</h3><p>Ask a real large language model and a tiny one-job model the same thing. See who wins, and when.</p></a>
+      <a href="#lab"><h3>LLM vs. specialist</h3><p>Give two tiny one-job models the same sentence, and compare them with the kind of answer a large language model gives.</p></a>
       <a href="#lab"><h3>Watch an agent work</h3><p>See an AI decide to use a calculator, a tokenizer and a fact lookup, one step at a time.</p></a>
       <a href="#lab"><h3>Train a perceptron</h3><p>Drop points, press learn, and watch the first kind of neural network find a boundary.</p></a>
     </div>
@@ -204,7 +161,7 @@ function lab() {
   return `
   <section class="lvhero" style="--lv:#5B8CFF">${rings(3)}<div class="wrap">
     <span class="age">All levels</span><h1>The lab</h1>
-    <p>Every interactive demo on the site, in one place. They all run on your own device, for free. If live AI is connected, a few can use a full language model too.</p>
+    <p>Every interactive demo on the site, in one place. They all run on your own device, for free, and nothing you type is sent anywhere.</p>
   </div></section>
   <div class="wrap" style="padding-block:48px">
     <div class="labtabs" role="group" aria-label="Show demos about">${["All", ...new Set(LABS.map(l => l[0]))].map((c, i) => `<button type="button" class="chip" data-lab="${c}" aria-pressed="${!i}">${c} <small>${i ? LABS.filter(l => l[0] === c).length : LABS.length}</small></button>`).join("")}</div>
@@ -383,7 +340,7 @@ function updateMeter(key) {
   if (vr) { vr.value = pv.r; const lab = () => $("#set-rv").textContent = (+vr.value).toFixed(2) + "×"; lab(); vr.oninput = () => { store.set("voice", Object.assign(vpref(), { r: +vr.value })); lab(); }; }
   if (vt) vt.onclick = async () => { const p = vpref(), t = "Hi! I'm the Latent reading voice. I'll read each section out loud, and highlight the words as I go.";
     try { if (TTS) await TTS.speak(t, Object.assign({ rate: p.r, language: "en" }, p.v ? { voice: p.v } : {})); else { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); const bv = bestBrowserVoice(); if (bv) u.voice = bv; u.rate = p.r; speechSynthesis.speak(u); } } catch (e) {} };
-  const note = () => { const n = $("#set-vnote"); if (n) n.textContent = TTS ? "Using Claude's natural voices." : ttsState === "pending" ? "Checking for Claude's voices…" : "Claude's voices work when this site is open inside Claude. Elsewhere, your device's best voice is used."; };
+  const note = () => { const n = $("#set-vnote"); if (n) n.textContent = TTS ? "Using Claude's natural voices." : ttsState === "pending" ? "Checking voices…" : "Using your device's best voice."; };
   document.addEventListener("tts-state", note); note();
   const sb = $("#settings-b"), sp = $("#settings");
   if (sb && sp) { sb.onclick = e => { e.stopPropagation(); const o = sp.hidden; sp.hidden = !o; sb.setAttribute("aria-expanded", o); };
@@ -392,7 +349,7 @@ function updateMeter(key) {
 }
 function tutor() {
   const fab = $("#tutor-fab"), panel = $("#tutor"); if (!fab || !panel) return;
-  const log = $("#tutor-log"), inp = $("#tutor-in"), lvSel = $("#tutor-lv"); let ctrl = null, hist = [];
+  const log = $("#tutor-log"), inp = $("#tutor-in"), lvSel = $("#tutor-lv");
   const open = o => { panel.hidden = !o; fab.setAttribute("aria-expanded", o); if (o) inp.focus(); };
   fab.onclick = () => open(panel.hidden); $("#tutor-x").onclick = () => { open(false); fab.focus(); };
   const say = (html) => { const d = document.createElement("div"); d.className = "tmsg ai"; d.innerHTML = html; log.appendChild(d); log.scrollTop = d.offsetTop - log.offsetTop - 8; return d; };
@@ -422,22 +379,8 @@ function tutor() {
   }
   const add = (who, text) => { const d = document.createElement("div"); d.className = "tmsg " + who; d.textContent = text; log.appendChild(d); log.scrollTop = log.scrollHeight; return d; };
   $$("[data-tq]", panel).forEach(b => b.onclick = () => { inp.value = b.dataset.tq; send(); });
-  async function send() {
-    const q = inp.value.trim(); if (!q) return; inp.value = "";
-    add("me", q);
-    if (!LLM) { helper(q); return; }
-    const lvl = lvSel.value, page = current(), title = document.title.replace(" | Latent", "");
-    const style = { primary: "a curious 8-year-old: very short sentences, everyday comparisons, no jargon", middle: "a 12-year-old: clear and friendly, define any technical word", high: "a 16-year-old: precise, can use simple math and correct terms", university: "a university student: rigorous, technical, mention key papers by name when useful" }[lvl];
-    const sys = `You are Latent's AI tutor on an educational website about how artificial intelligence works. The student is reading the page "${title}". Explain for ${style}. Keep answers under 120 words, plain text, no markdown. Be accurate; if you are not sure, say so and suggest how to check. Encourage the student to think: end with one short follow-up question when it helps learning. If a question is about homework, help them understand rather than just giving a finished answer to copy. Never ask for or encourage sharing personal information such as full name, address, school, or passwords. If the student seems upset, unsafe, or mentions self-harm or abuse, respond kindly and tell them to talk to a trusted adult right away, and in the U.S. they can call or text 988. Stay on topics suitable for students.`;
-    hist.push({ role: "user", content: q }); hist = hist.slice(-8);
-    const msgs = [{ role: "user", content: sys + "\n\nStudent's first message follows." }, { role: "assistant", content: "Understood. I'm ready to help." }, ...hist];
-    const out = add("ai", "Thinking…");
-    if (ctrl) ctrl.abort(); ctrl = new AbortController();
-    try { const r = await LLM(msgs, { modelTier: "default", cache: false, signal: ctrl.signal, onText: ({ text }) => { out.textContent = text; log.scrollTop = log.scrollHeight; } }); out.textContent = r.text; hist.push({ role: "assistant", content: r.text }); }
-    catch (e) { if (e && e.name === "AbortError") return; out.textContent = "Live AI isn't answering right now, so I searched this site instead."; hist.pop(); helper(q); }
-  }
+  function send() { const q = inp.value.trim(); if (!q) return; inp.value = ""; add("me", q); helper(q); }
   $("#tutor-f").onsubmit = e => { e.preventDefault(); send(); };
-  document.addEventListener("llm-state", () => { $("#tutor-st").innerHTML = LLM ? llmBadge() : `<span class="off">Searches this site. No internet AI needed</span>`; });
 }
 
 /* ---------- menus, progress, back to top ---------- */
@@ -598,15 +541,15 @@ W.compare = (el) => {
   };
   el.innerHTML = `<div class="w glass">
     <h3>LLM vs. specialized model</h3>
-    <div class="sub">Same input, three kinds of AI. Two tiny ones run on your device and judge feelings. The LLM is a giant general-purpose model.</div>
+    <div class="sub">Same input, three kinds of AI. Two tiny ones run on your device and judge feelings. A real LLM is far too big for a web page, so its side shows a sample answer for each preset.</div>
     <div class="row">${presets.map((p, i) => `<button class="chip" data-p="${i}">${p[0]}</button>`).join("")}</div>
     <label for="${id}-in">Your input</label>
     <textarea id="${id}-in" rows="2">${esc(presets[1][1])}</textarea>
-    <div class="row"><button class="btn go" id="${id}-run">Run them all</button><span id="${id}-badge">${llmBadge()}</span></div>
+    <div class="row"><button class="btn go" id="${id}-run">Run them all</button></div>
     <div class="duo trio">
       <div class="pane"><header><b>Specialist</b><span id="${id}-st">sentiment only</span></header><div class="verdict" id="${id}-sv">–</div><div class="out" id="${id}-so"></div></div>
       <div class="pane"><header><b>Specialist with context rules</b><span>sentiment only</span></header><div class="verdict" id="${id}-cv">–</div><div class="out" id="${id}-co"></div></div>
-      <div class="pane"><header><b>LLM</b><span id="${id}-lt">general purpose</span></header><div class="out" id="${id}-lo">Press Run them all.</div></div>
+      <div class="pane"><header><b>LLM</b><span>sample answer</span></header><div class="out" id="${id}-lo">Press Run them all.</div></div>
     </div>
     <div class="working" id="${id}-w" aria-live="polite"><h4>How the specialist decided</h4><p class="tiny">Press Run them all to see its working, step by step.</p></div>
     <details class="spec-about"><summary>What is the specialist, and how does it work?</summary>
@@ -620,11 +563,10 @@ W.compare = (el) => {
     </details>
     <p class="tiny" style="margin-top:10px">The specialist only adds up good and bad words, so it's instant and free, but it can't read context. The LLM reads the whole sentence, can do any task, and costs far more to run.</p>
   </div>`;
-  const inp = $("#" + id + "-in"); let pi = 1, ctrl = null;
+  const inp = $("#" + id + "-in"); let pi = 1;
   $$("[data-p]", el).forEach(b => b.onclick = () => { pi = +b.dataset.p; inp.value = presets[pi][1]; $$("[data-p]", el).forEach(x => x.setAttribute("aria-pressed", x === b)); run(); });
   inp.oninput = () => { pi = presets.findIndex(p => p[1] === inp.value); };
-  watchLLM(el, () => { $("#" + id + "-badge").innerHTML = llmBadge(); });
-  async function run() {
+  function run() {
     const text = inp.value.trim(); if (!text) return;
     const r = specialist(text);
     {
@@ -642,26 +584,9 @@ W.compare = (el) => {
     $("#" + id + "-so").innerHTML = markWords(text, r.hits) + (r.ask ? `<br><br><i>I can only rate positive or negative. I can't write, explain or answer questions.</i>` : r.hits.length ? "" : "<br><br><i>No words I know. I'm guessing neutral.</i>");
     $("#" + id + "-st").textContent = r.ms < .1 ? "< 0.1 ms" : r.ms.toFixed(2) + " ms";
     { const c = contextReader(text); $("#" + id + "-cv").textContent = c.label + (c.label === "Neutral" ? "" : ` (${Math.round((c.label === "Negative" ? 1 - c.p : c.p) * 100)}%)`); $("#" + id + "-co").textContent = c.why.length ? "It noticed: " + c.why.join("; ") + "." : "No context clues found, so it only added up the words."; }
-    const lo = $("#" + id + "-lo"), lt = $("#" + id + "-lt");
-    if (!LLM) {
-      lo.textContent = pi >= 0 ? canned[pi] : "A model this general is too big to run inside a web page, so there's no answer for your own text here. The two small models did run on it. Pick a preset to see the kind of answer an LLM gives.";
-      lt.textContent = "sample answer"; return;
-    }
-    if (ctrl) ctrl.abort(); ctrl = new AbortController();
-    lo.textContent = "Thinking…"; lt.textContent = "…"; const t0 = performance.now();
-    const prompt = `You are the "general-purpose LLM" in a classroom demo for students, shown side by side with a tiny sentiment classifier. Reply to the input below briefly (under 90 words), in plain text with no markdown.\nIf the input is a review, opinion or statement of feeling, begin with "Sentiment: positive", "Sentiment: negative" or "Sentiment: mixed", then one sentence explaining why, pointing out sarcasm or negation if present.\nOtherwise, just do what the input asks, appropriately for students.\n\nInput:\n"""${text}"""`;
-    try {
-      const res = await LLM(prompt, { modelTier: "default", cache: false, signal: ctrl.signal, onText: ({ text: t }) => { lo.textContent = t; } });
-      lo.textContent = res.text; lt.textContent = ((performance.now() - t0) / 1000).toFixed(1) + " s";
-    } catch (e) {
-      if (e && e.name === "AbortError") return;
-      lo.textContent = e && e.code === "rate_limited" ? "The live model is busy. Try again in a moment." : e && e.code === "not_granted" ? "Live AI wasn't allowed for this page. The two small models still work." : "The live model couldn't answer just now.";
-      if (e && e.code === "not_granted") { LLM = null; llmState = "off"; document.dispatchEvent(new Event("llm-state")); }
-      lt.textContent = "–";
-    }
+    $("#" + id + "-lo").textContent = pi >= 0 ? canned[pi] : "No sample for your own text. The two small models did run on it. Pick a preset to see the kind of answer an LLM gives.";
   }
   $("#" + id + "-run").onclick = run;
-  onClean(() => ctrl && ctrl.abort());
 };
 
 W.agent = (el) => {
@@ -673,17 +598,16 @@ W.agent = (el) => {
   ];
   el.innerHTML = `<div class="w glass">
     <h3>Watch an agent work</h3>
-    <div class="sub">An agent plans, uses tools, then answers. The built-in agent runs on your device: its tools are real, and simple rules do the planning. With live AI, a language model plans instead.</div>
+    <div class="sub">An agent plans, uses tools, then answers. This one runs on your device: its tools are real, and simple rules do the planning. In modern agents, a language model does the planning.</div>
     <div class="row">${presets.map((p, i) => `<button class="chip" data-p="${i}">Example ${i + 1}</button>`).join("")}</div>
     <label for="${id}-in">Task for the agent</label>
     <textarea id="${id}-in" rows="2">${esc(presets[0])}</textarea>
-    <div class="row"><button class="btn go" id="${id}-rec">Run built-in agent</button><button class="btn" id="${id}-run" ${LLM ? "" : "hidden"}>Run with live AI</button></div>
+    <div class="row"><button class="btn go" id="${id}-rec">Run agent</button></div>
     <div class="row tiny">Tools: <code>calculator</code> <code>tokenize</code> <code>lookup_fact</code></div>
     <div class="flow" id="${id}-flow" aria-live="polite"></div>
   </div>`;
-  const flow = $("#" + id + "-flow"), inp = $("#" + id + "-in"); let ctrl = null, n = 0, timers = [];
+  const flow = $("#" + id + "-flow"), inp = $("#" + id + "-in"); let n = 0, timers = [];
   $$("[data-p]", el).forEach(b => b.onclick = () => { inp.value = presets[+b.dataset.p]; });
-  watchLLM(el, () => { $("#" + id + "-run").hidden = !LLM; });
   function step(kind, title, body, pre) {
     const d = document.createElement("div"); d.className = "step " + kind;
     d.innerHTML = `<div class="ic">${kind === "tool" ? "⚙" : kind === "ans" ? "✓" : kind === "err" ? "!" : ++n}</div><div><h5></h5>${pre ? "<pre></pre>" : "<p></p>"}</div>`;
@@ -701,23 +625,6 @@ W.agent = (el) => {
     { name: "lookup_fact", description: "Look up sourced facts from this educational site about AI energy use, data centres, water, minerals, compute trends, costs and key papers. Pass a few keywords.", inputSchema: { type: "object", properties: { topic: { type: "string" } }, required: ["topic"] },
       execute: ({ topic }) => { const r = lookup(topic); step("tool", "lookup_fact", "“" + topic + "”\n→ " + (r.length ? r.map(x => x.fact + " [" + x.source + "]").join("\n→ ") : "no match"), true); return { results: r }; } }
   ];
-  async function run() {
-    timers.forEach(clearTimeout); flow.innerHTML = ""; n = 0;
-    const task = inp.value.trim(); if (!task) return;
-    step("", "Task received", task);
-    if (!LLM) { builtIn(); return; }
-    const ans = step("ans", "Answer", "Thinking…");
-    if (ctrl) ctrl.abort(); ctrl = new AbortController();
-    const prompt = `You are an AI agent in a classroom demo showing how agents use tools. Solve the task below for a student. Use the tools whenever they help: use lookup_fact for any statistic (never rely on memory for numbers), calculator for any arithmetic, tokenize for token questions. After using tools, write a short final answer (under 110 words), plain text, no markdown, and name the source of any statistic.\n\nTask: ${task}`;
-    try {
-      const res = await LLM(prompt, { modelTier: "default", cache: false, signal: ctrl.signal, tools, onText: ({ text }) => { $("p", ans).textContent = text; } });
-      $("p", ans).textContent = res.text;
-    } catch (e) {
-      if (e && e.name === "AbortError") return;
-      ans.className = "step err"; $("h5", ans).textContent = "Couldn't finish";
-      $("p", ans).textContent = e && e.code === "rate_limited" ? "The live model is busy. Try again shortly." : "The live model couldn't complete this run. Press Run built-in agent, which works without it.";
-    }
-  }
   /* Planner made of plain rules. It reads the task, chooses real tools, and uses their results. */
   function plan(task) {
     const q = [], T = tools.reduce((o, t) => (o[t.name] = t.execute, o), {}), num = t => +String(t).replace(/,/g, ""), say = (t, b) => q.push(() => step("", t, b)), fin = b => q.push(() => step("ans", "Answer", typeof b === "function" ? b() : b));
@@ -734,10 +641,9 @@ W.agent = (el) => {
     say("Plan", "I checked my rules: arithmetic, tokens, training compute, and this site's facts. None match this task."); fin("I can't do this one. That's the limit of planning with fixed rules, and it's why modern agents use a language model to plan. Try a sum like (19 + 23) * 4, or ask about data centre water, jobs or prices."); return q;
   }
   function builtIn() {
-    if (ctrl) ctrl.abort(); timers.forEach(clearTimeout); timers = []; flow.innerHTML = ""; n = 0; const task = inp.value.trim(); if (!task) return;
+    timers.forEach(clearTimeout); timers = []; flow.innerHTML = ""; n = 0; const task = inp.value.trim(); if (!task) return;
     [() => step("", "Task received", task), ...plan(task)].forEach((f, i) => timers.push(setTimeout(f, reduce ? 0 : i * 750)));
   }
-  $("#" + id + "-run").onclick = run;
   $("#" + id + "-rec").onclick = builtIn;
   onClean(() => { ctrl && ctrl.abort(); timers.forEach(clearTimeout); });
 };
@@ -1135,7 +1041,7 @@ function chooseView() {
     <p class="disclose">${esc(C.disclosure)}</p>
     ${sec("glance", "At a glance", `<div class="scroll"><table class="stack plans"><thead><tr><th>Option</th><th>Free tier</th><th>Paid plans</th><th>API price range (per million tokens in / out)</th><th>Open weights?</th><th>Notes</th></tr></thead><tbody>${rows}</tbody></table></div>` + checked())}
     ${sec("ahead", "Who's ahead?", ahead)}
-    ${sec("tiers", "Bigger vs. standard model", `<p>Every company sells several sizes. Bigger models usually reason better on hard problems but are slower and cost more. With live AI connected, you can compare two real models here. Without it, you get a tiny language model that trains on your device: raise its memory, and its sentences get smoother, but it also copies more of what it read.</p>`, "tiers")}
+    ${sec("tiers", "Bigger vs. smaller models", `<p>Every company sells several sizes. Bigger models usually reason better on hard problems but are slower and cost more. To see the effect of size, try this tiny language model, which trains on your device. Raise its memory, and its sentences get smoother, but it also copies more of what it read.</p>`, "ngram")}
     ${sec("pick", "Which should I use?", `<p>Answer three questions for a starting point. The best test is always to try the same real task in two or three options.</p>`, "picker")}
     ${sec("build", "Build your own agent", `<p>Building an agent is the best way to understand how AI really works. Here's the path from easiest to most powerful.</p><ol class="steps">${steps}</ol>`, "agentcode")}
     ${sec("test", "How to compare them yourself", `<div class="grid3">
@@ -1195,7 +1101,7 @@ function missionView() {
     <section class="band"><h2>Who it's for</h2>
       <div class="teasers">
         <a href="#primary" style="--c:#FFC24B"><h3>Students</h3><p>Pick your level, try the demos, earn a badge for each level, and ask the tutor anything.</p></a>
-        <a href="#lab" style="--c:#36E2D4"><h3>Teachers</h3><p>Ready-made lessons by age, live demos to project in class, quizzes and discussion questions on every debate.</p></a>
+        <a href="#lab" style="--c:#36E2D4"><h3>Teachers</h3><p>Ready-made lessons by age, demos to project in class, quizzes and discussion questions on every debate.</p></a>
         <a href="#choose" style="--c:#5B8CFF"><h3>Parents</h3><p>Plain-language guides to what kids are using, what it costs, and how to keep them safe.</p></a>
       </div>
     </section>
@@ -1282,36 +1188,6 @@ W.invest = (el) => {
     <p class="tiny" style="margin-top:10px">Source: Stanford AI Index 2026.</p></div>`;
 };
 
-W.tiers = el => { let mode = null; const pick = () => { const m = LLM ? "live" : "local"; if (m === mode) return; mode = m; if (LLM) tiersLive(el); else W.ngram(el); }; watchLLM(el, pick); pick(); };
-const tiersLive = (el) => {
-  const id = uid("ti");
-  const presets = ["A bat and a ball cost $1.10 in total. The bat costs $1.00 more than the ball. How much does the ball cost? Explain briefly.", "Explain why the sky is blue in two sentences.", "Write a 4-line poem about a GPU that dreams."];
-  el.innerHTML = `<div class="w glass"><h3>Standard vs. more capable model</h3><div class="sub">Both answers come from Claude models of different sizes, live.</div>
-    <div class="row">${presets.map((p, i) => `<button class="chip" data-p="${i}">${["Trick question", "Explain", "Creative"][i]}</button>`).join("")}</div>
-    <label for="${id}-in">Question</label><textarea id="${id}-in" rows="2">${esc(presets[0])}</textarea>
-    <div class="row"><button class="btn go" id="${id}-run">Ask both</button><span id="${id}-badge">${llmBadge()}</span></div>
-    <div class="duo"><div class="pane"><header><b>Standard</b><span id="${id}-at">–</span></header><div class="out" id="${id}-a"></div></div>
-    <div class="pane"><header><b>More capable</b><span id="${id}-bt">–</span></header><div class="out" id="${id}-b"></div></div></div>
-    <p class="tiny" style="margin-top:10px">Watch the timing. Bigger models often take longer and cost more per token, in exchange for better answers on hard problems.</p></div>`;
-  const inp = $("#" + id + "-in"); let ctrls = [];
-  $$("[data-p]", el).forEach(b => b.onclick = () => { inp.value = presets[+b.dataset.p]; });
-  watchLLM(el, () => { $("#" + id + "-badge").innerHTML = llmBadge(); });
-  const one = async (tier, out, tm) => {
-    const c = new AbortController(); ctrls.push(c); const t0 = performance.now();
-    out.textContent = "Thinking…"; tm.textContent = "…";
-    try {
-      const r = await LLM(`Answer the question below for a student, in under 80 words, plain text, no markdown.\n\nQuestion: ${inp.value.trim()}`, { modelTier: tier, cache: false, signal: c.signal, onText: ({ text }) => { out.textContent = text; } });
-      out.textContent = r.text; tm.textContent = ((performance.now() - t0) / 1000).toFixed(1) + " s";
-    } catch (e) { if (e && e.name === "AbortError") return; out.textContent = e && e.code === "rate_limited" ? "Busy. Try again shortly." : "Couldn't answer just now."; tm.textContent = "–"; }
-  };
-  $("#" + id + "-run").onclick = () => {
-    if (!inp.value.trim()) return;
-    ctrls.forEach(c => c.abort()); ctrls = [];
-    one("default", $("#" + id + "-a"), $("#" + id + "-at")); one("complex", $("#" + id + "-b"), $("#" + id + "-bt"));
-  };
-  onClean(() => ctrls.forEach(c => c.abort()));
-};
-
 W.picker = (el) => {
   const id = uid("pk");
   const Q = [["What do you mostly want to do?", ["Learn and do homework", "Write and everyday tasks", "Write code", "Build an app or tool", "Keep everything on my own device"]],
@@ -1336,7 +1212,7 @@ W.agentcode = (el) => {
   el.innerHTML = `<div class="w glass"><h3>The core of every agent</h3><div class="sub">This loop is all an agent is. Real frameworks add safety checks, memory and error handling.</div>
     <div class="row"><button class="btn sm" id="${id}-c">Copy code</button><span class="tiny" id="${id}-m" aria-live="polite"></span></div>
     <pre class="code"><code>${esc(window.AGENT_CODE)}</code></pre>
-    <p class="tiny">A sketch, not a specific company's API. The live agent demo in the Lab runs exactly this kind of loop.</p></div>`;
+    <p class="tiny">A sketch, not a specific company's API. The agent demo in the Lab uses the same kind of tools, with fixed rules in place of the model.</p></div>`;
   $("#" + id + "-c").onclick = async () => { try { await navigator.clipboard.writeText(window.AGENT_CODE); $("#" + id + "-m").textContent = "Copied."; } catch (e) { $("#" + id + "-m").textContent = "Copy isn't allowed here. Select the code and copy it."; } };
 };
 
