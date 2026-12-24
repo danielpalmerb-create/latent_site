@@ -67,15 +67,18 @@
 <div id="player" class="player glass" hidden role="region" aria-label="Read aloud"><span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="pl-t"><small>Reading aloud</small><b id="pl-t"></b></span><button class="btn sm" id="pl-p" type="button">Pause</button><button class="btn sm" id="pl-s" type="button">Stop</button></div>
 <button id="tutor-fab" class="btn go" aria-expanded="false" aria-controls="tutor">Ask the tutor</button>
 <section id="tutor" class="tutor glass" hidden aria-label="AI tutor">
-  <header><div><h3>Ask the tutor</h3><span id="tutor-st"><span class="off">Connecting to live AI…</span></span></div><button type="button" class="btn sm" id="tutor-x" aria-label="Close tutor">Close</button></header>
+  <header><div><h3>Ask the tutor</h3><span id="tutor-st"><span class="off">Searches this site for answers</span></span></div><button type="button" class="btn sm" id="tutor-x" aria-label="Close tutor">Close</button></header>
   <div class="row"><label for="tutor-lv">Explain like I'm in</label><select id="tutor-lv"><option value="primary">Primary school</option><option value="middle" selected>Middle school</option><option value="high">High school</option><option value="university">University</option></select></div>
-  <div class="tlog" id="tutor-log" aria-live="polite"><div class="tmsg ai">Hi! Ask me anything about AI, or about what you're reading. I can make it simpler or go deeper.</div></div>
+  <div class="tlog" id="tutor-log" aria-live="polite"><div class="tmsg ai">Hi! Ask about AI or what you're reading, and I'll find the best explanation on this site. I can also quiz you.</div></div>
   <div class="row tq"><button class="chip sm" data-tq="Explain this page more simply.">Make it simpler</button><button class="chip sm" data-tq="Give me a real-life example of this.">Give an example</button><button class="chip sm" data-tq="Quiz me with one question about this page.">Quiz me</button></div>
   <form id="tutor-f"><label for="tutor-in" class="sr">Your question</label><input type="text" id="tutor-in" placeholder="Type a question" autocomplete="off"><button class="btn go" type="submit">Send</button></form>
-  <p class="tiny">AI can make mistakes. Check important facts. Never share personal information.</p>
+  <p class="tiny">Check important facts, and never share personal information.</p>
 </section>
 <script src="content.js"></script>
 <script src="explore.js"></script>
+<script src="deep.js"></script>
+<script src="labs.js"></script>
+<script src="play.js"></script>
 <script src="app.js"></script>
 <script src="fx.js"></script>
 <script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
